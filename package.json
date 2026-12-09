@@ -10,7 +10,7 @@
     "postinstall": "nuxt prepare",
     "start": "node .output/server/index.mjs",
     "type-check": "vue-tsc --noEmit",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/*.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@nuxt/ui": "4.8.2",

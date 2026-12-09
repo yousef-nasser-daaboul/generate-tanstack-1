@@ -145,7 +145,25 @@ export function extractClassDetails(
 function detectMethodType(classNode: any, httpMethod: HttpMethod) {
   let methodType = MethodType.FormData;
   try {
-    if (httpMethod === "GET" || httpMethod === "DELETE") {
+    // A body decides the mode for every verb. NSwag writes
+    // `url_ = url_.replace(/[?&]$/, "")` for any method without query
+    // parameters, DELETE included, and then serializes the body into
+    // `content_`. Checking the URL line first made a DELETE with a body
+    // Replace, and `_handler` sends no body in that mode.
+    const contentStatement = classNode.body?.statements?.find(
+      (statement: any) =>
+        statement?.declarationList?.declarations?.[0]?.name?.text ===
+        "content_"
+    );
+    const initializer =
+      contentStatement?.declarationList?.declarations?.[0]?.initializer;
+
+    if (initializer?.expression?.name?.text === "stringify") {
+      methodType = MethodType.Json;
+    } else if (
+      !contentStatement &&
+      (httpMethod === "GET" || httpMethod === "DELETE")
+    ) {
       const secondStatement = classNode.body?.statements?.[1];
       if (secondStatement && "elseStatement" in secondStatement) {
         methodType = MethodType.AddQueryParam;
@@ -153,18 +171,6 @@ function detectMethodType(classNode: any, httpMethod: HttpMethod) {
         secondStatement?.expression?.right?.expression?.name?.text === "replace"
       ) {
         methodType = MethodType.Replace;
-      }
-    } else {
-      const contentStatement = classNode.body?.statements?.find(
-        (statement: any) =>
-          statement?.declarationList?.declarations?.[0]?.name?.text ===
-          "content_"
-      );
-      const initializer =
-        contentStatement?.declarationList?.declarations?.[0]?.initializer;
-
-      if (initializer?.expression?.name?.text === "stringify") {
-        methodType = MethodType.Json;
       }
     }
   } catch (e) {

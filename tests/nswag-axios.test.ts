@@ -11,7 +11,7 @@
 // FikraTech.CleanArchitecture's ClientCodeGenerator, which serializes the document as OpenAPI 3.0
 // first, so their fixtures run through downgradeToV3 the same way.
 //
-// Run: pnpm test (node --test, no extra dependencies).
+// Run: pnpm test (node --test through tsx, which the CLI already uses).
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
