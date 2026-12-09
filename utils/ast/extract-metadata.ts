@@ -122,7 +122,7 @@ export function extractClassDetails(
           }
 
           // Detect MethodType
-          const methodType = detectMethodType(classNode, httpMethod);
+          const methodType = detectMethodType(classNode);
 
           methods.push({
             name: methodName,
@@ -142,7 +142,7 @@ export function extractClassDetails(
   return classes;
 }
 
-function detectMethodType(classNode: any, httpMethod: HttpMethod) {
+function detectMethodType(classNode: any) {
   let methodType = MethodType.FormData;
   try {
     // A body decides the mode for every verb. NSwag writes
@@ -158,12 +158,16 @@ function detectMethodType(classNode: any, httpMethod: HttpMethod) {
     const initializer =
       contentStatement?.declarationList?.declarations?.[0]?.initializer;
 
+    //
+    // Without a body, the URL line decides for every verb too. NSwag builds
+    // the query string the same way for a POST as for a GET, so a POST with
+    // only query parameters (`TempExpire?id=`) is AddQueryParam and one with
+    // none (`Logout`) is Replace. Limiting this to GET and DELETE left both
+    // FormData, which moved the query parameters into a multipart body the
+    // backend never reads. A `new FormData()` body stays FormData.
     if (initializer?.expression?.name?.text === "stringify") {
       methodType = MethodType.Json;
-    } else if (
-      !contentStatement &&
-      (httpMethod === "GET" || httpMethod === "DELETE")
-    ) {
+    } else if (!contentStatement) {
       const secondStatement = classNode.body?.statements?.[1];
       if (secondStatement && "elseStatement" in secondStatement) {
         methodType = MethodType.AddQueryParam;

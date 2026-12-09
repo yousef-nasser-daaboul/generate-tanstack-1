@@ -81,11 +81,12 @@ test("a GET with no parameters and no body is still Replace", () => {
   }
 });
 
-test("POST and PUT keep their JSON or form-data classification", () => {
+test("POST and PUT with a body keep their JSON or form-data classification", () => {
   const writes = methods.filter(
     (candidate) =>
-      candidate.httpMethod === HttpMethod.POST ||
-      candidate.httpMethod === HttpMethod.PUT,
+      (candidate.httpMethod === HttpMethod.POST ||
+        candidate.httpMethod === HttpMethod.PUT) &&
+      candidate.params.some((param) => param.paramName === "body"),
   );
   assert.ok(writes.length > 0);
   for (const write of writes) {
@@ -95,4 +96,66 @@ test("POST and PUT keep their JSON or form-data classification", () => {
       `${write.httpMethod} ${write.url}`,
     );
   }
+});
+
+function fixtureMethods(path: string): MethodDetails[] {
+  const source = gunzipSync(
+    readFileSync(new URL(`./fixtures/${path}`, import.meta.url)),
+  ).toString("utf8");
+  return extractClassDetails(source).flatMap(
+    (classDetails) => classDetails.methods,
+  );
+}
+
+function methodIn(
+  fixture: MethodDetails[],
+  url: string,
+  httpMethod: HttpMethod,
+): MethodDetails {
+  const found = fixture.find(
+    (candidate) => candidate.url === url && candidate.httpMethod === httpMethod,
+  );
+  assert.ok(found, `no ${httpMethod} ${url} in the fixture`);
+  return found;
+}
+
+// NSwag builds the URL the same way for every verb. A POST without a body was left FormData,
+// so `_handler` moved its query parameters into a multipart body the backend never reads
+// (WalletBusiness `TempExpire?id=`), and sent an empty form where the backend expects none.
+test("a POST with only query parameters is AddQueryParam", () => {
+  const accounting = fixtureMethods("amanpay/Accounting.ts.gz");
+  assert.equal(
+    methodIn(
+      accounting,
+      "/api/Accounting/RecalculationAccountBalance/Recalculate?",
+      HttpMethod.POST,
+    ).methodType,
+    MethodType.AddQueryParam,
+  );
+});
+
+test("a POST with no parameters and no body is Replace", () => {
+  const accounting = fixtureMethods("amanpay/Accounting.ts.gz");
+  assert.equal(
+    methodIn(accounting, "/api/Accounting/EntryRoutings/Reseed", HttpMethod.POST)
+      .methodType,
+    MethodType.Replace,
+  );
+});
+
+test("a POST with a form-data body stays FormData, even with query parameters", () => {
+  const migrator = fixtureMethods("amanpay/Migrator.ts.gz");
+  assert.equal(
+    methodIn(
+      migrator,
+      "/api/Migrator/Migrators/UpdateBillerLogoFile?",
+      HttpMethod.POST,
+    ).methodType,
+    MethodType.FormData,
+  );
+  assert.equal(
+    methodIn(migrator, "/api/Migrator/Migrators/UploadFile", HttpMethod.POST)
+      .methodType,
+    MethodType.FormData,
+  );
 });
