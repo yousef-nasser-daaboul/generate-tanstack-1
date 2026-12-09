@@ -1,3 +1,6 @@
+import { downgradeToV3 } from "../utils/openapi-client/downgrade-to-v3";
+import { generate as generateFromOpenApi } from "../utils/openapi-client/nswag-axios";
+
 export enum Projects {
   "Sahab" = "Sahab",
   "Dinarak" = "Dinarak",
@@ -138,3 +141,22 @@ export const NSWAG_BUILD_BY_PROJECT: Record<
   [Projects.AmanPay]: { toolchainVersion: NSWAG_14_7, axiosJsonParse: false, downgradeToV3: true },
   [Projects.AmanPayBusiness]: { toolchainVersion: NSWAG_14_7, axiosJsonParse: false, downgradeToV3: true },
 };
+
+// Where the NSwag client text comes from:
+// - openapi: download /openapi/{module}.json and build the client with our own port of NSwag.
+//   It carries the fixes the backends' NSwag lacks, such as binary properties typed as
+//   FileParameter instead of string (AB#13011).
+// - nswag: download the backend's own NSwag client, for as long as backends keep that endpoint.
+// The CLI and the browser UI both go through here, so they can't produce different clients.
+export type ClientSource = "openapi" | "nswag";
+
+export async function downloadClientCode(
+  module: string,
+  project: Projects,
+  source: ClientSource = "openapi",
+): Promise<string> {
+  if (source === "nswag") return downloadModule(module, project);
+  const build = NSWAG_BUILD_BY_PROJECT[project];
+  const spec = await downloadOpenApi(module, project);
+  return generateFromOpenApi(build.downgradeToV3 ? downgradeToV3(spec) : spec, build);
+}
