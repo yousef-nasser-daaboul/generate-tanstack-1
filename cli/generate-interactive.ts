@@ -38,13 +38,9 @@ import { resolve } from "node:path";
 import { createInterface, type Interface } from "node:readline";
 import {
   CLIENTS_BY_PROJECT,
-  downloadModule,
-  downloadOpenApi,
-  NSWAG_BUILD_BY_PROJECT,
+  downloadClientCode,
   Projects,
 } from "../composables/download-module.ts";
-import { downgradeToV3 } from "../utils/openapi-client/downgrade-to-v3.ts";
-import { generate as generateFromOpenApi } from "../utils/openapi-client/nswag-axios.ts";
 import { generate } from "../composables/generate.ts";
 
 type Flags = {
@@ -83,12 +79,6 @@ function pick(label: string, value: string, options: string[]) {
   const match = options.find((option) => normalize(option) === normalize(value));
   if (!match) throw new Error(`Unknown ${label} "${value}". Options: ${options.join(", ")}`);
   return match;
-}
-
-async function generateFromSpec(moduleName: string, project: Projects) {
-  const build = NSWAG_BUILD_BY_PROJECT[project];
-  const spec = await downloadOpenApi(moduleName, project);
-  return generateFromOpenApi(build.downgradeToV3 ? downgradeToV3(spec) : spec, build);
 }
 
 let rl: Interface | undefined;
@@ -140,10 +130,7 @@ async function main() {
   if (!outputDir) throw new Error("An output path is required.");
 
   console.log(`\nDownloading ${moduleName} from ${project} (${flags.source})...`);
-  const fileContent =
-    flags.source === "openapi"
-      ? await generateFromSpec(moduleName, project)
-      : await downloadModule(moduleName, project);
+  const fileContent = await downloadClientCode(moduleName, project, flags.source);
 
   console.log("Generating...");
   const files = await generate(fileContent, moduleName, withTanstack);

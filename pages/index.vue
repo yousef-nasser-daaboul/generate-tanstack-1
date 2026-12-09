@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { CLIENTS_BY_PROJECT, downloadModule, Projects } from "~/composables/download-module";
+import {
+  CLIENTS_BY_PROJECT,
+  downloadClientCode,
+  Projects,
+  type ClientSource,
+} from "~/composables/download-module";
 import { generate } from "~/composables/generate";
 import { download } from "~/composables/download";
 import FileUpload from "~/components/FileUpload.vue";
@@ -30,7 +35,19 @@ watch(
   }
 );
 
+// OpenAPI is the default, the same as `pnpm generate-api`: the backends' own NSwag client types
+// file fields as string. Backend NSwag stays as a fallback for a module whose OpenAPI document fails.
+const sourceOptions = [
+  { label: "OpenAPI", value: "openapi" },
+  { label: "Backend NSwag", value: "nswag" },
+];
+const selectedSource = ref<ClientSource>(
+  localStorage.getItem("client_source") === "nswag" ? "nswag" : "openapi"
+);
+watch(selectedSource, (source) => localStorage.setItem("client_source", source));
+
 const files = ref<{ name: string; content: string }[]>([]);
+const downloadError = ref("");
 
 const downloadLoading = ref(false);
 const generateLoading = ref(false);
@@ -59,18 +76,21 @@ async function handleGenerateClicked() {
 async function downloadFile() {
   // Download Module
   downloadLoading.value = true;
+  downloadError.value = "";
   let fileContent = "";
   try {
-    fileContent = await downloadModule(
+    fileContent = await downloadClientCode(
       selectedClient.value,
-      selectedProject.value
+      selectedProject.value,
+      selectedSource.value
     );
-
-    if (!fileContent) return;
   } catch (e) {
-    console.error("Error Network");
+    console.error(e);
+    downloadError.value = `Couldn't download ${selectedClient.value} (${selectedSource.value}): ${(e as Error).message}`;
+  } finally {
+    downloadLoading.value = false;
   }
-  downloadLoading.value = false;
+  if (!fileContent) return;
 
   await generateContent(fileContent);
 }
@@ -150,6 +170,13 @@ watch(uploadFileModel, handleFileChange);
           <label class="text-primary">Enter Module Name</label>
           <UInput v-model="moduleNameValue" placeholder="Enter Module Name" />
         </div>
+        <URadioGroup
+          v-if="generateTypeModel !== generateType.Upload"
+          v-model="selectedSource"
+          orientation="horizontal"
+          legend="Source"
+          :items="sourceOptions"
+        />
         <UCheckbox v-model="withTanstack">
           <template #label>
             <div class="text-green-400">With Tanstack</div>
@@ -165,6 +192,9 @@ watch(uploadFileModel, handleFileChange);
           <span v-else-if="generateLoading">Generating...</span>
           <span v-else>Generate</span>
         </UButton>
+        <div v-if="downloadError" class="w-52 text-sm text-red-500">
+          {{ downloadError }}
+        </div>
         <div v-if="generateTime">Generated In {{ generateTime }} seconds</div>
         <div v-if="generateTime" class="flex flex-col justify-center gap-5">
           <div class="relative w-full">
