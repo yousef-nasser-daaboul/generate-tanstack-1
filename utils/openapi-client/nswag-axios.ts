@@ -168,6 +168,12 @@ class Doc {
     const t = this.type(s);
     return (t & FILE) !== 0 || ((t & STRING) !== 0 && s.format === "binary");
   }
+  // A nullable reference to a file, `oneOf: [{$ref: IFormFile}]`. IFormFile is itself nullable,
+  // so removeNullability and actualType never unwrap that oneOf.
+  isNullableFileRef(s: Schema): boolean {
+    const [only, ...rest] = this.oneOf(s);
+    return only !== undefined && rest.length === 0 && this.isBinary(this.actual(only));
+  }
   isArray(s: Schema): boolean { return (this.type(s) & ARRAY) !== 0 && !(Array.isArray(s.items) && s.items.length > 0); }
   isTuple(s: Schema): boolean { return (this.type(s) & ARRAY) !== 0 && Array.isArray(s.items) && s.items.length > 0; }
   item(s: Schema): Schema | undefined { return s.items && !Array.isArray(s.items) ? s.items : undefined; }
@@ -299,6 +305,8 @@ class Resolver {
     if (type & BOOLEAN) return "boolean";
     // NSwag types a format: binary property as string; it's an uploaded file (AB#13011).
     if (d.isBinary(ats)) return "FileParameter";
+    // NSwag types these as string too. Forms pass a plain File, which objectToFormData accepts.
+    if (d.isNullableFileRef(ats)) return "File | FileParameter";
     if ((type & STRING) && !d.isEnum(ats)) return "string";
     if (d.isEnum(ats)) return this.nameOf(schema, hint);
     if (d.type(schema) & ARRAY) return this.resolveArray(schema, hint);

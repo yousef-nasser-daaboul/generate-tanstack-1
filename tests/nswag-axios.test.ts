@@ -27,11 +27,24 @@ const DOWNGRADES_TO_V3: Record<string, boolean> = { masar: false, sahab: true, a
 // AB#13011: NSwag types a format: binary property (and a flattened multipart field) as string;
 // we type it FileParameter so the clients stop needing a hand patch after every regeneration.
 const fileParam = (nswag: string): [string, string] => [nswag, nswag.replace("string", "FileParameter")];
+// A nullable reference to a file (oneOf: [null, IFormFile]) also takes a plain File.
+const nullableFile = (name: string): [string, string][] =>
+  [`${name}?: string | null;`, `${name}: string | null | undefined`].map((nswag) => [
+    nswag,
+    nswag.replace("string", "File | FileParameter"),
+  ]);
 const DEVIATIONS: Record<string, [string, string][]> = {
   "amanpay/Accounting": [fileParam("attachment_Files: string[]"), fileParam("files?: string[] | null;")],
   "masar/Accounting": [fileParam("attachment_Files: string[]"), fileParam("files?: string[] | null;")],
   "amanpay/Migrator": [fileParam("    file?: string;")],
-  "amanpay/Wallet": [fileParam("reportFile?: string | null;")],
+  "amanpay/Wallet": [
+    fileParam("reportFile?: string | null;"),
+    ...nullableFile("addLogoFile"),
+    ...nullableFile("newLogoFile"),
+    nullableFile(" logoFile")[0]!,
+    nullableFile("addAttachment")[0]!,
+  ],
+  "amanpaybiz/Support": [...nullableFile("attachmentFile"), ...nullableFile("attachment")],
   "sahab/EServices": [fileParam('"attachment.files"?: string[] | null;'), fileParam("files?: string[];")],
   "sahab/Remittance": [
     fileParam("files?: string[];"),

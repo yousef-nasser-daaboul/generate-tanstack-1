@@ -18,7 +18,6 @@ export function generateClientQueries(
 
   if (astObj.length > 0) {
     content += astObj.map((obj) => generateClientObj(obj.className)).join(",");
-    // content += `} from "~mig/utils/${clientName.replace(".", "/")}";`;
     content += `} from ".";`;
   }
 
@@ -67,7 +66,6 @@ export function generateClientQueries(
     content += `} from "../${clientName.replace(".", "/")}.client";`;
   }
   const queryKeysName = `${clientName.split(".")[0].toUpperCase()}_QUERY_KEYS`;
-  // content += `import {${queryKeysName}} from "~mig/utils/${clientName.replace(".", "/")}/${clientName.split(".")[0]}-query-keys";\n\n`;
   content += `import {${queryKeysName}} from "./${clientName.split(".")[0]}-query-keys";\n\n`;
 
   // Generate Client Queries

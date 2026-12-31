@@ -5,7 +5,7 @@ export function generateIndex(
   clientName: string
 ) {
   // Generate Imports
-  let content = `import { clientsProp } from "~user-management/utils/axios.config";`;
+  let content = `import { clientsProp } from "~entity/utils/axios.config";`;
   if (astObj.length > 0) {
     content += "import {";
     content += astObj.map((obj) => obj.className).join(",");
